@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { SphereService } from './sphere.service';
 import { DEFAULT_SPHERE_CONFIG, ShapeType } from '../models/sphere-config.model';
@@ -7,8 +7,15 @@ describe('SphereService', () => {
   let service: SphereService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [SphereService]
+    });
     service = TestBed.inject(SphereService);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
   });
 
   it('should be created', () => {
@@ -152,6 +159,96 @@ describe('SphereService', () => {
       expect(html).toContain('"colorR": 255');
       expect(html).toContain('"colorG": 0');
       expect(html).toContain('"colorB": 128');
+    });
+  });
+
+  describe('Connection Algorithms', () => {
+    const algorithms = ['nearest', 'chain', 'delaunay', 'random', 'radial'] as const;
+
+    algorithms.forEach(algo => {
+      it(`should accept ${algo} connection algorithm`, () => {
+        service.updateConfig({ connectionAlgorithm: algo });
+        expect(service.config().connectionAlgorithm).toBe(algo);
+      });
+    });
+
+    it('should have default connection algorithm as nearest', () => {
+      expect(service.config().connectionAlgorithm).toBe('nearest');
+    });
+
+    it('should invalidate connection cache', () => {
+      service.invalidateConnectionCache();
+      // The cache should be marked as dirty (internal state)
+      // We can't directly test private properties, but we can ensure it doesn't throw
+      expect(() => service.invalidateConnectionCache()).not.toThrow();
+    });
+
+    it('should regenerate connections with new seed', () => {
+      const initialSeed = service.config().connectionSeed;
+      service.regenerateConnections();
+      const newSeed = service.config().connectionSeed;
+      // Seed should change (although theoretically could be the same by random chance)
+      expect(newSeed).not.toBe(initialSeed);
+    });
+  });
+
+  describe('Line Color', () => {
+    it('should set line color correctly', () => {
+      service.setLineColor(50, 100, 150);
+      const config = service.config();
+      expect(config.lineColorR).toBe(50);
+      expect(config.lineColorG).toBe(100);
+      expect(config.lineColorB).toBe(150);
+    });
+  });
+
+  describe('Particle Size', () => {
+    it('should set particle size parameters', () => {
+      service.setParticleSize(1.5, 3.0, false);
+      const config = service.config();
+      expect(config.particleSizeMin).toBe(1.5);
+      expect(config.particleSizeMax).toBe(3.0);
+      expect(config.uniformParticleSize).toBe(false);
+    });
+
+    it('should reinitialize particles when size changes', () => {
+      service.setParticleCount(10);
+      const initialSize = service.particles[0].size;
+      service.setParticleSize(5.0, 5.0, true);
+      // With uniform size = true, all particles should have the same size
+      expect(service.particles[0].size).toBe(5.0);
+    });
+  });
+
+  describe('Shape Depth', () => {
+    it('should set shape depth', () => {
+      service.setShapeDepth(50);
+      expect(service.config().shapeDepth).toBe(50);
+    });
+  });
+
+  describe('Settings Import/Export', () => {
+    it('should export settings as JSON', () => {
+      const json = service.exportSettings();
+      const parsed = JSON.parse(json);
+      expect(parsed.particleCount).toBe(service.config().particleCount);
+    });
+
+    it('should import valid settings', () => {
+      const settings = { ...DEFAULT_SPHERE_CONFIG, particleCount: 999 };
+      const success = service.importSettings(JSON.stringify(settings));
+      expect(success).toBe(true);
+      expect(service.config().particleCount).toBe(999);
+    });
+
+    it('should reject invalid settings', () => {
+      const success = service.importSettings('invalid json');
+      expect(success).toBe(false);
+    });
+
+    it('should reject settings without particleCount', () => {
+      const success = service.importSettings(JSON.stringify({ baseRadius: 100 }));
+      expect(success).toBe(false);
     });
   });
 });

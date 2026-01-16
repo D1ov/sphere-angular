@@ -6,7 +6,9 @@ import {
   SphereConfig,
   InteractionType,
   ShapeType,
+  ConnectionAlgorithm,
   INTERACTION_TYPES,
+  CONNECTION_ALGORITHMS,
   DEFAULT_CONTROLS_CONFIG,
   SHAPE_PRESETS,
   ControlsConfig,
@@ -26,20 +28,43 @@ export class ControlsPanelComponent {
   isCollapsed = false;
   interactionTypes = INTERACTION_TYPES;
   shapePresets = SHAPE_PRESETS;
+  connectionAlgorithms = CONNECTION_ALGORITHMS;
 
   // Динамическая конфигурация контролов (изменяемые min/max)
   controlsConfig: ControlsConfig = JSON.parse(JSON.stringify(DEFAULT_CONTROLS_CONFIG));
 
   // Локальные значения для двустороннего биндинга
   hexColor = '#DCDCDC';
-  hexInputValue = '#DCDCDC'; // Отдельное значение для input чтобы не мешать вводу
+  hexInputValue = '#DCDCDC';
+
+  // Цвет линий
+  lineHexColor = '#DCDCDC';
+  lineHexInputValue = '#DCDCDC';
 
   // Поле для пользовательской формулы
   customFormula = '';
   showFormulaEditor = false;
 
+  // Сворачиваемые группы
+  collapsedGroups: { [key: string]: boolean } = {
+    shape: false,
+    particles: false,
+    color: false,
+    glow: false,
+    rotation: false,
+    interaction: false,
+    transform: false,
+    connections: false,
+    debug: false,
+    export: false
+  };
+
   get config(): SphereConfig {
     return this.sphereService.config();
+  }
+
+  toggleGroup(group: string): void {
+    this.collapsedGroups[group] = !this.collapsedGroups[group];
   }
 
   togglePanel(): void {
@@ -205,23 +230,151 @@ export class ControlsPanelComponent {
     }
   }
 
+  // ========== Цвет линий ==========
+
+  onLineHexInput(value: string): void {
+    this.lineHexInputValue = value;
+  }
+
+  onLineHexChange(hex: string): void {
+    hex = hex.trim().toUpperCase();
+    if (!hex.startsWith('#')) hex = '#' + hex;
+
+    const shortMatch = /^#([a-f\d])([a-f\d])([a-f\d])$/i.exec(hex);
+    if (shortMatch) {
+      hex = '#' + shortMatch[1].repeat(2) + shortMatch[2].repeat(2) + shortMatch[3].repeat(2);
+    }
+
+    const match = /^#([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    if (match) {
+      const r = parseInt(match[1], 16);
+      const g = parseInt(match[2], 16);
+      const b = parseInt(match[3], 16);
+      this.sphereService.setLineColor(r, g, b);
+      this.lineHexColor = hex;
+      this.lineHexInputValue = hex;
+    }
+  }
+
+  onLineHexBlur(): void {
+    this.onLineHexChange(this.lineHexInputValue);
+    this.lineHexInputValue = this.lineHexColor;
+  }
+
+  onLineColorChange(channel: 'R' | 'G' | 'B', value: number): void {
+    const config = this.config;
+    const r = channel === 'R' ? value : config.lineColorR;
+    const g = channel === 'G' ? value : config.lineColorG;
+    const b = channel === 'B' ? value : config.lineColorB;
+    this.sphereService.setLineColor(r, g, b);
+    this.updateLineHexFromRGB();
+  }
+
+  updateLineHexFromRGB(): void {
+    const { lineColorR, lineColorG, lineColorB } = this.config;
+    const hex = '#' +
+      lineColorR.toString(16).padStart(2, '0').toUpperCase() +
+      lineColorG.toString(16).padStart(2, '0').toUpperCase() +
+      lineColorB.toString(16).padStart(2, '0').toUpperCase();
+    this.lineHexColor = hex;
+    this.lineHexInputValue = hex;
+  }
+
+  // ========== Размер частиц ==========
+
+  onParticleSizeChange(): void {
+    const config = this.config;
+    this.sphereService.setParticleSize(
+      config.particleSizeMin,
+      config.particleSizeMax,
+      config.uniformParticleSize
+    );
+  }
+
+  // ========== Глубина формы ==========
+
+  onShapeDepthChange(value: number): void {
+    this.sphereService.setShapeDepth(value);
+  }
+
+  // ========== Соединения ==========
+
+  onConnectionStableChange(value: boolean): void {
+    this.sphereService.updateConfig({ connectionStable: value });
+    this.sphereService.invalidateConnectionCache();
+  }
+
+  onConnectionUse3DChange(value: boolean): void {
+    this.sphereService.updateConfig({ connectionUse3D: value });
+    this.sphereService.invalidateConnectionCache();
+  }
+
+  onConnectionUniqueChange(value: boolean): void {
+    this.sphereService.updateConfig({ connectionUnique: value });
+    this.sphereService.invalidateConnectionCache();
+  }
+
+  regenerateConnections(): void {
+    this.sphereService.regenerateConnections();
+  }
+
+  onConnectionAlgorithmChange(algorithm: ConnectionAlgorithm): void {
+    this.sphereService.updateConfig({ connectionAlgorithm: algorithm });
+    this.sphereService.invalidateConnectionCache();
+  }
+
+  getAlgorithmDescription(algorithm: ConnectionAlgorithm): string {
+    const algo = this.connectionAlgorithms.find(a => a.value === algorithm);
+    return algo?.description || '';
+  }
+
   // ========== Сброс и экспорт ==========
 
   reset(): void {
     this.sphereService.reset();
     this.updateHexFromRGB();
-    // Сбрасываем конфигурацию контролов
+    this.updateLineHexFromRGB();
     this.controlsConfig = JSON.parse(JSON.stringify(DEFAULT_CONTROLS_CONFIG));
     this.customFormula = SHAPE_PRESETS[0].formula;
   }
 
   exportHTML(): void {
     const html = this.sphereService.exportToHTML();
-    const blob = new Blob([html], { type: 'text/html' });
+    this.downloadFile(html, 'sphere-component.html', 'text/html');
+  }
+
+  exportSettings(): void {
+    const json = this.sphereService.exportSettings();
+    this.downloadFile(json, 'sphere-settings.json', 'application/json');
+  }
+
+  importSettings(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const content = e.target?.result as string;
+      const success = this.sphereService.importSettings(content);
+      if (success) {
+        this.updateHexFromRGB();
+        this.updateLineHexFromRGB();
+        this.customFormula = this.config.shapeFormula;
+      } else {
+        alert('Ошибка: неверный формат файла настроек');
+      }
+      input.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  private downloadFile(content: string, filename: string, mimeType: string): void {
+    const blob = new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'sphere-component.html';
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

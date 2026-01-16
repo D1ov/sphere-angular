@@ -86,6 +86,51 @@
   }
 }
 
+// Секции
+.control-section {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 10px;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.2s;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+}
+
+.section-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.section-toggle {
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.section-content {
+  padding: 4px 14px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
 .divider {
   height: 1px;
   background: rgba(255, 255, 255, 0.1);
@@ -177,6 +222,11 @@
   border-radius: 10px;
   border: 2px solid rgba(255, 255, 255, 0.2);
   flex-shrink: 0;
+
+  &.small {
+    width: 36px;
+    height: 36px;
+  }
 }
 
 .rgb-controls {
@@ -272,6 +322,7 @@
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
+  text-align: center;
 
   &:hover {
     background: rgba(255, 255, 255, 0.15);
@@ -286,6 +337,30 @@
       box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
     }
   }
+
+  &.btn-secondary {
+    background: rgba(99, 102, 241, 0.2);
+    border-color: rgba(99, 102, 241, 0.4);
+
+    &:hover {
+      background: rgba(99, 102, 241, 0.3);
+    }
+  }
+}
+
+.button-row {
+  display: flex;
+  gap: 10px;
+
+  .btn {
+    flex: 1;
+  }
+}
+
+.file-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .btn-small {
