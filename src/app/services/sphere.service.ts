@@ -3,6 +3,7 @@ import {
   SphereConfig,
   Particle,
   InteractionType,
+  ShapeType,
   DEFAULT_SPHERE_CONFIG
 } from '../models/sphere-config.model';
 
@@ -40,27 +41,112 @@ export class SphereService {
   }
 
   /**
-   * Инициализация частиц по алгоритму Фибоначчи
+   * Инициализация частиц по выбранной форме
    */
   private initParticles(): void {
     this.particles = [];
-    const { particleCount, baseRadius } = this.configSignal();
+    const config = this.configSignal();
+    const { particleCount, baseRadius, shapeType, torusRatio } = config;
 
     for (let i = 0; i < particleCount; i++) {
-      const phi = Math.acos(1 - 2 * (i + 0.5) / particleCount);
-      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-
-      const x = baseRadius * Math.sin(phi) * Math.cos(theta);
-      const y = baseRadius * Math.sin(phi) * Math.sin(theta);
-      const z = baseRadius * Math.cos(phi);
+      const coords = this.calculateParticlePosition(i, particleCount, baseRadius, shapeType, torusRatio);
 
       this.particles.push({
-        baseX: x, baseY: y, baseZ: z,
-        x, y, z,
+        baseX: coords.x, baseY: coords.y, baseZ: coords.z,
+        x: coords.x, y: coords.y, z: coords.z,
         vx: 0, vy: 0, vz: 0,
         size: Math.random() * 1.5 + 0.5,
         alpha: Math.random() * 0.5 + 0.5
       });
+    }
+  }
+
+  /**
+   * Расчёт позиции частицы в зависимости от формы
+   */
+  private calculateParticlePosition(
+    i: number,
+    n: number,
+    r: number,
+    shape: ShapeType,
+    torusRatio: number
+  ): { x: number; y: number; z: number } {
+    const PHI = (1 + Math.sqrt(5)) / 2; // Золотое сечение
+
+    switch (shape) {
+      case 'torus': {
+        const u = (2 * Math.PI * i) / n;
+        const v = 2 * Math.PI * (i * PHI);
+        const R = r;
+        const r2 = r * torusRatio;
+        return {
+          x: (R + r2 * Math.cos(v)) * Math.cos(u),
+          y: (R + r2 * Math.cos(v)) * Math.sin(u),
+          z: r2 * Math.sin(v)
+        };
+      }
+
+      case 'cube': {
+        const face = Math.floor((i * 6) / n);
+        const faceIndex = (i * 6) / n - face;
+        const u = (Math.random() * 2 - 1) * r;
+        const v = (Math.random() * 2 - 1) * r;
+
+        switch (face % 6) {
+          case 0: return { x: r, y: u, z: v };      // +X
+          case 1: return { x: -r, y: u, z: v };     // -X
+          case 2: return { x: u, y: r, z: v };      // +Y
+          case 3: return { x: u, y: -r, z: v };     // -Y
+          case 4: return { x: u, y: v, z: r };      // +Z
+          case 5: return { x: u, y: v, z: -r };     // -Z
+          default: return { x: 0, y: 0, z: 0 };
+        }
+      }
+
+      case 'cylinder': {
+        const theta = (2 * Math.PI * i * 10) / n;
+        const h = (i / n) * 2 - 1;
+        return {
+          x: r * Math.cos(theta),
+          y: h * r,
+          z: r * Math.sin(theta)
+        };
+      }
+
+      case 'cone': {
+        const theta = (2 * Math.PI * i * 10) / n;
+        const h = i / n;
+        const rad = r * (1 - h);
+        return {
+          x: rad * Math.cos(theta),
+          y: (h - 0.5) * r * 2,
+          z: rad * Math.sin(theta)
+        };
+      }
+
+      case 'spiral': {
+        const t = (i / n) * 6 * Math.PI;
+        const h = (i / n) * 2 - 1;
+        const cosVal = Math.cos(t * 0.5);
+        const rad = r * (0.3 + 0.7 * cosVal * cosVal);
+        return {
+          x: rad * Math.cos(t),
+          y: h * r,
+          z: rad * Math.sin(t)
+        };
+      }
+
+      case 'sphere':
+      default: {
+        // Fibonacci sphere (default)
+        const phi = Math.acos(1 - 2 * (i + 0.5) / n);
+        const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+        return {
+          x: r * Math.sin(phi) * Math.cos(theta),
+          y: r * Math.sin(phi) * Math.sin(theta),
+          z: r * Math.cos(phi)
+        };
+      }
     }
   }
 
@@ -329,6 +415,18 @@ export class SphereService {
     });
 
     this.updateConfig({ baseRadius: radius });
+  }
+
+  setShape(shapeType: ShapeType, formula?: string): void {
+    this.updateConfig({ shapeType, shapeFormula: formula || '' });
+    this.initParticles();
+  }
+
+  setTorusRatio(ratio: number): void {
+    this.updateConfig({ torusRatio: ratio });
+    if (this.configSignal().shapeType === 'torus') {
+      this.initParticles();
+    }
   }
 
   reset(): void {

@@ -66,6 +66,11 @@ export interface SphereConfig {
 
   // Фон
   backgroundEnabled: boolean;
+
+  // Форма частиц
+  shapeType: ShapeType;
+  shapeFormula: string;
+  torusRatio: number; // Для тора: соотношение внутреннего к внешнему радиусу
 }
 
 /**
@@ -76,6 +81,31 @@ export interface SliderConfig {
   max: number;
   default: number;
   step?: number;
+  allowCustomRange?: boolean; // Позволяет пользователю менять min/max
+}
+
+/**
+ * Типы форм для генерации частиц
+ */
+export type ShapeType = 'sphere' | 'torus' | 'cube' | 'cylinder' | 'cone' | 'spiral' | 'custom';
+
+/**
+ * Предустановленные формулы для форм
+ */
+export interface ShapePreset {
+  type: ShapeType;
+  label: string;
+  formula: string;
+  description: string;
+}
+
+/**
+ * Конфигурация формы
+ */
+export interface ShapeConfig {
+  type: ShapeType;
+  formula: string;
+  params: { [key: string]: number };
 }
 
 /**
@@ -103,6 +133,54 @@ export interface ControlsConfig {
 }
 
 /**
+ * Предустановленные формы с формулами
+ */
+export const SHAPE_PRESETS: ShapePreset[] = [
+  {
+    type: 'sphere',
+    label: 'Сфера',
+    formula: 'phi = acos(1 - 2 * (i + 0.5) / n); theta = PI * (1 + sqrt(5)) * i; x = r * sin(phi) * cos(theta); y = r * sin(phi) * sin(theta); z = r * cos(phi)',
+    description: 'Равномерное распределение по сфере (алгоритм Фибоначчи)'
+  },
+  {
+    type: 'torus',
+    label: 'Тор (бублик)',
+    formula: 'u = 2 * PI * i / n; v = 2 * PI * (i * PHI); R = r; r2 = r * ratio; x = (R + r2 * cos(v)) * cos(u); y = (R + r2 * cos(v)) * sin(u); z = r2 * sin(v)',
+    description: 'Тороидальная форма (бублик)'
+  },
+  {
+    type: 'cube',
+    label: 'Куб',
+    formula: 'face = floor(i * 6 / n); t = (i * 6 / n) - face; u = (t * 2 - 1); v = random() * 2 - 1; распределение по 6 граням',
+    description: 'Частицы на поверхности куба'
+  },
+  {
+    type: 'cylinder',
+    label: 'Цилиндр',
+    formula: 'theta = 2 * PI * i / n * 10; h = (i / n) * 2 - 1; x = r * cos(theta); y = h * r; z = r * sin(theta)',
+    description: 'Цилиндрическая форма'
+  },
+  {
+    type: 'cone',
+    label: 'Конус',
+    formula: 'theta = 2 * PI * i / n * 10; h = i / n; rad = r * (1 - h); x = rad * cos(theta); y = (h - 0.5) * r * 2; z = rad * sin(theta)',
+    description: 'Конусная форма'
+  },
+  {
+    type: 'spiral',
+    label: 'Спираль',
+    formula: 't = i / n * 6 * PI; h = (i / n) * 2 - 1; rad = r * (0.3 + 0.7 * cos(t * 0.5)^2); x = rad * cos(t); y = h * r; z = rad * sin(t)',
+    description: 'Спиральная форма (ДНК-подобная)'
+  },
+  {
+    type: 'custom',
+    label: 'Своя формула',
+    formula: '',
+    description: 'Введите свою формулу'
+  }
+];
+
+/**
  * Дефолтная конфигурация сферы
  */
 export const DEFAULT_SPHERE_CONFIG: SphereConfig = {
@@ -124,7 +202,10 @@ export const DEFAULT_SPHERE_CONFIG: SphereConfig = {
   springStrength: 0.05,
   friction: 0.90,
   zPerspective: 800,
-  backgroundEnabled: true
+  backgroundEnabled: true,
+  shapeType: 'sphere',
+  shapeFormula: SHAPE_PRESETS[0].formula,
+  torusRatio: 0.4
 };
 
 /**

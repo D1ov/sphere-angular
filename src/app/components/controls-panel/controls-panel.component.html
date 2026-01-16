@@ -7,6 +7,49 @@
   </div>
 
   <div class="controls-content">
+    <!-- Форма частиц -->
+    <div class="control-group">
+      <label>Форма частиц</label>
+      <select class="interaction-select" [ngModel]="config.shapeType" (ngModelChange)="onShapeChange($event)">
+        @for (shape of shapePresets; track shape.type) {
+          <option [value]="shape.type">{{ shape.label }}</option>
+        }
+      </select>
+      <p class="hint">{{ getShapeDescription(config.shapeType) }}</p>
+    </div>
+
+    <!-- Формула (показывается для всех форм) -->
+    <div class="control-group">
+      <div class="formula-header">
+        <label>Формула</label>
+        <button class="btn-small" (click)="toggleFormulaEditor()">
+          {{ showFormulaEditor ? 'Скрыть' : 'Показать' }}
+        </button>
+      </div>
+      @if (showFormulaEditor) {
+        <textarea
+          class="formula-input"
+          [ngModel]="config.shapeFormula"
+          (ngModelChange)="onFormulaChange($event)"
+          placeholder="Введите формулу..."
+          rows="4"
+        ></textarea>
+      }
+    </div>
+
+    <!-- Дополнительные параметры для тора -->
+    @if (config.shapeType === 'torus') {
+      <div class="control-group">
+        <label>Толщина тора</label>
+        <div class="slider-container">
+          <input type="range" min="10" max="90" [ngModel]="config.torusRatio * 100" (ngModelChange)="onTorusRatioChange($event / 100)" />
+          <input type="number" class="value-input" step="0.01" [ngModel]="config.torusRatio" (ngModelChange)="onTorusRatioChange($event)" />
+        </div>
+      </div>
+    }
+
+    <div class="divider"></div>
+
     <!-- Цвет RGB / HEX -->
     <div class="control-group">
       <label>Цвет (RGB / HEX)</label>
@@ -14,9 +57,12 @@
         <input
           type="text"
           class="hex-input"
-          [ngModel]="hexColor"
-          (ngModelChange)="onHexChange($event)"
+          [ngModel]="hexInputValue"
+          (ngModelChange)="onHexInput($event)"
+          (blur)="onHexBlur()"
+          (keyup.enter)="onHexChange(hexInputValue)"
           placeholder="#RRGGBB"
+          maxlength="7"
         />
         <div
           class="color-preview"
@@ -48,17 +94,31 @@
     <!-- Свечение -->
     <div class="control-group">
       <label>Яркость свечения</label>
-      <div class="slider-container">
-        <input type="range" [min]="controlsConfig.brightness.min * 100" [max]="controlsConfig.brightness.max * 100" [ngModel]="config.glowIntensity * 100" (ngModelChange)="updateConfig('glowIntensity', $event / 100)" />
-        <input type="number" class="value-input" step="0.01" [ngModel]="config.glowIntensity" (ngModelChange)="updateConfig('glowIntensity', $event)" />
+      <div class="slider-with-range">
+        <div class="range-inputs">
+          <input type="number" class="range-input" [ngModel]="controlsConfig.brightness.min" (ngModelChange)="updateSliderMin('brightness', $event)" step="0.1" title="Min" />
+          <span class="range-separator">-</span>
+          <input type="number" class="range-input" [ngModel]="controlsConfig.brightness.max" (ngModelChange)="updateSliderMax('brightness', $event)" step="0.1" title="Max" />
+        </div>
+        <div class="slider-container">
+          <input type="range" [min]="controlsConfig.brightness.min * 100" [max]="controlsConfig.brightness.max * 100" [ngModel]="config.glowIntensity * 100" (ngModelChange)="updateConfig('glowIntensity', $event / 100)" />
+          <input type="number" class="value-input" step="0.01" [ngModel]="config.glowIntensity" (ngModelChange)="updateConfig('glowIntensity', $event); autoExpandRange('brightness', $event)" />
+        </div>
       </div>
     </div>
 
     <div class="control-group">
       <label>Размер свечения</label>
-      <div class="slider-container">
-        <input type="range" [min]="controlsConfig.glowSize.min * 100" [max]="controlsConfig.glowSize.max * 100" [ngModel]="config.glowSize * 100" (ngModelChange)="updateConfig('glowSize', $event / 100)" />
-        <input type="number" class="value-input" step="0.01" [ngModel]="config.glowSize" (ngModelChange)="updateConfig('glowSize', $event)" />
+      <div class="slider-with-range">
+        <div class="range-inputs">
+          <input type="number" class="range-input" [ngModel]="controlsConfig.glowSize.min" (ngModelChange)="updateSliderMin('glowSize', $event)" step="0.1" title="Min" />
+          <span class="range-separator">-</span>
+          <input type="number" class="range-input" [ngModel]="controlsConfig.glowSize.max" (ngModelChange)="updateSliderMax('glowSize', $event)" step="0.1" title="Max" />
+        </div>
+        <div class="slider-container">
+          <input type="range" [min]="controlsConfig.glowSize.min * 100" [max]="controlsConfig.glowSize.max * 100" [ngModel]="config.glowSize * 100" (ngModelChange)="updateConfig('glowSize', $event / 100)" />
+          <input type="number" class="value-input" step="0.01" [ngModel]="config.glowSize" (ngModelChange)="updateConfig('glowSize', $event); autoExpandRange('glowSize', $event)" />
+        </div>
       </div>
     </div>
 
@@ -67,17 +127,31 @@
     <!-- Частицы -->
     <div class="control-group">
       <label>Количество частиц</label>
-      <div class="slider-container">
-        <input type="range" [min]="controlsConfig.particleCount.min" [max]="controlsConfig.particleCount.max" [step]="controlsConfig.particleCount.step" [ngModel]="config.particleCount" (ngModelChange)="updateConfig('particleCount', $event)" />
-        <input type="number" class="value-input" [ngModel]="config.particleCount" (ngModelChange)="updateConfig('particleCount', $event)" />
+      <div class="slider-with-range">
+        <div class="range-inputs">
+          <input type="number" class="range-input" [ngModel]="controlsConfig.particleCount.min" (ngModelChange)="updateSliderMin('particleCount', $event)" step="100" title="Min" />
+          <span class="range-separator">-</span>
+          <input type="number" class="range-input" [ngModel]="controlsConfig.particleCount.max" (ngModelChange)="updateSliderMax('particleCount', $event)" step="100" title="Max" />
+        </div>
+        <div class="slider-container">
+          <input type="range" [min]="controlsConfig.particleCount.min" [max]="controlsConfig.particleCount.max" [step]="controlsConfig.particleCount.step" [ngModel]="config.particleCount" (ngModelChange)="updateConfig('particleCount', $event)" />
+          <input type="number" class="value-input" [ngModel]="config.particleCount" (ngModelChange)="updateConfig('particleCount', $event); autoExpandRange('particleCount', $event)" />
+        </div>
       </div>
     </div>
 
     <div class="control-group">
-      <label>Радиус сферы</label>
-      <div class="slider-container">
-        <input type="range" [min]="controlsConfig.radius.min" [max]="controlsConfig.radius.max" [ngModel]="config.baseRadius" (ngModelChange)="updateConfig('baseRadius', $event)" />
-        <input type="number" class="value-input" [ngModel]="config.baseRadius" (ngModelChange)="updateConfig('baseRadius', $event)" />
+      <label>Радиус</label>
+      <div class="slider-with-range">
+        <div class="range-inputs">
+          <input type="number" class="range-input" [ngModel]="controlsConfig.radius.min" (ngModelChange)="updateSliderMin('radius', $event)" step="10" title="Min" />
+          <span class="range-separator">-</span>
+          <input type="number" class="range-input" [ngModel]="controlsConfig.radius.max" (ngModelChange)="updateSliderMax('radius', $event)" step="10" title="Max" />
+        </div>
+        <div class="slider-container">
+          <input type="range" [min]="controlsConfig.radius.min" [max]="controlsConfig.radius.max" [ngModel]="config.baseRadius" (ngModelChange)="updateConfig('baseRadius', $event)" />
+          <input type="number" class="value-input" [ngModel]="config.baseRadius" (ngModelChange)="updateConfig('baseRadius', $event); autoExpandRange('radius', $event)" />
+        </div>
       </div>
     </div>
 
@@ -86,9 +160,16 @@
     <!-- Вращение -->
     <div class="control-group">
       <label>Скорость вращения</label>
-      <div class="slider-container">
-        <input type="range" [min]="controlsConfig.rotationSpeed.min * 100" [max]="controlsConfig.rotationSpeed.max * 100" [ngModel]="config.rotationSpeed * 100" (ngModelChange)="updateConfig('rotationSpeed', $event / 100)" />
-        <input type="number" class="value-input" step="0.01" [ngModel]="config.rotationSpeed" (ngModelChange)="updateConfig('rotationSpeed', $event)" />
+      <div class="slider-with-range">
+        <div class="range-inputs">
+          <input type="number" class="range-input" [ngModel]="controlsConfig.rotationSpeed.min" (ngModelChange)="updateSliderMin('rotationSpeed', $event)" step="0.1" title="Min" />
+          <span class="range-separator">-</span>
+          <input type="number" class="range-input" [ngModel]="controlsConfig.rotationSpeed.max" (ngModelChange)="updateSliderMax('rotationSpeed', $event)" step="0.1" title="Max" />
+        </div>
+        <div class="slider-container">
+          <input type="range" [min]="controlsConfig.rotationSpeed.min * 100" [max]="controlsConfig.rotationSpeed.max * 100" [ngModel]="config.rotationSpeed * 100" (ngModelChange)="updateConfig('rotationSpeed', $event / 100)" />
+          <input type="number" class="value-input" step="0.01" [ngModel]="config.rotationSpeed" (ngModelChange)="updateConfig('rotationSpeed', $event); autoExpandRange('rotationSpeed', $event)" />
+        </div>
       </div>
     </div>
 
@@ -106,17 +187,31 @@
 
     <div class="control-group">
       <label>Сила взаимодействия</label>
-      <div class="slider-container">
-        <input type="range" [min]="controlsConfig.warpStrength.min" [max]="controlsConfig.warpStrength.max" [ngModel]="config.warpStrength" (ngModelChange)="updateConfig('warpStrength', $event)" />
-        <input type="number" class="value-input" [ngModel]="config.warpStrength" (ngModelChange)="updateConfig('warpStrength', $event)" />
+      <div class="slider-with-range">
+        <div class="range-inputs">
+          <input type="number" class="range-input" [ngModel]="controlsConfig.warpStrength.min" (ngModelChange)="updateSliderMin('warpStrength', $event)" step="1" title="Min" />
+          <span class="range-separator">-</span>
+          <input type="number" class="range-input" [ngModel]="controlsConfig.warpStrength.max" (ngModelChange)="updateSliderMax('warpStrength', $event)" step="1" title="Max" />
+        </div>
+        <div class="slider-container">
+          <input type="range" [min]="controlsConfig.warpStrength.min" [max]="controlsConfig.warpStrength.max" [ngModel]="config.warpStrength" (ngModelChange)="updateConfig('warpStrength', $event)" />
+          <input type="number" class="value-input" [ngModel]="config.warpStrength" (ngModelChange)="updateConfig('warpStrength', $event); autoExpandRange('warpStrength', $event)" />
+        </div>
       </div>
     </div>
 
     <div class="control-group">
       <label>Радиус взаимодействия</label>
-      <div class="slider-container">
-        <input type="range" [min]="controlsConfig.interactionRadius.min" [max]="controlsConfig.interactionRadius.max" [ngModel]="config.interactionRadius" (ngModelChange)="updateConfig('interactionRadius', $event)" />
-        <input type="number" class="value-input" [ngModel]="config.interactionRadius" (ngModelChange)="updateConfig('interactionRadius', $event)" />
+      <div class="slider-with-range">
+        <div class="range-inputs">
+          <input type="number" class="range-input" [ngModel]="controlsConfig.interactionRadius.min" (ngModelChange)="updateSliderMin('interactionRadius', $event)" step="5" title="Min" />
+          <span class="range-separator">-</span>
+          <input type="number" class="range-input" [ngModel]="controlsConfig.interactionRadius.max" (ngModelChange)="updateSliderMax('interactionRadius', $event)" step="5" title="Max" />
+        </div>
+        <div class="slider-container">
+          <input type="range" [min]="controlsConfig.interactionRadius.min" [max]="controlsConfig.interactionRadius.max" [ngModel]="config.interactionRadius" (ngModelChange)="updateConfig('interactionRadius', $event)" />
+          <input type="number" class="value-input" [ngModel]="config.interactionRadius" (ngModelChange)="updateConfig('interactionRadius', $event); autoExpandRange('interactionRadius', $event)" />
+        </div>
       </div>
     </div>
 
@@ -125,35 +220,63 @@
     <!-- Трансформации -->
     <div class="control-group">
       <label>Растяжение по X</label>
-      <div class="slider-container">
-        <input type="range" [min]="controlsConfig.scaleX.min * 100" [max]="controlsConfig.scaleX.max * 100" [ngModel]="config.scaleX * 100" (ngModelChange)="updateConfig('scaleX', $event / 100)" />
-        <input type="number" class="value-input" step="0.01" [ngModel]="config.scaleX" (ngModelChange)="updateConfig('scaleX', $event)" />
+      <div class="slider-with-range">
+        <div class="range-inputs">
+          <input type="number" class="range-input" [ngModel]="controlsConfig.scaleX.min" (ngModelChange)="updateSliderMin('scaleX', $event)" step="0.1" title="Min" />
+          <span class="range-separator">-</span>
+          <input type="number" class="range-input" [ngModel]="controlsConfig.scaleX.max" (ngModelChange)="updateSliderMax('scaleX', $event)" step="0.1" title="Max" />
+        </div>
+        <div class="slider-container">
+          <input type="range" [min]="controlsConfig.scaleX.min * 100" [max]="controlsConfig.scaleX.max * 100" [ngModel]="config.scaleX * 100" (ngModelChange)="updateConfig('scaleX', $event / 100)" />
+          <input type="number" class="value-input" step="0.01" [ngModel]="config.scaleX" (ngModelChange)="updateConfig('scaleX', $event); autoExpandRange('scaleX', $event)" />
+        </div>
       </div>
     </div>
 
     <div class="control-group">
       <label>Растяжение по Y</label>
-      <div class="slider-container">
-        <input type="range" [min]="controlsConfig.scaleY.min * 100" [max]="controlsConfig.scaleY.max * 100" [ngModel]="config.scaleY * 100" (ngModelChange)="updateConfig('scaleY', $event / 100)" />
-        <input type="number" class="value-input" step="0.01" [ngModel]="config.scaleY" (ngModelChange)="updateConfig('scaleY', $event)" />
+      <div class="slider-with-range">
+        <div class="range-inputs">
+          <input type="number" class="range-input" [ngModel]="controlsConfig.scaleY.min" (ngModelChange)="updateSliderMin('scaleY', $event)" step="0.1" title="Min" />
+          <span class="range-separator">-</span>
+          <input type="number" class="range-input" [ngModel]="controlsConfig.scaleY.max" (ngModelChange)="updateSliderMax('scaleY', $event)" step="0.1" title="Max" />
+        </div>
+        <div class="slider-container">
+          <input type="range" [min]="controlsConfig.scaleY.min * 100" [max]="controlsConfig.scaleY.max * 100" [ngModel]="config.scaleY * 100" (ngModelChange)="updateConfig('scaleY', $event / 100)" />
+          <input type="number" class="value-input" step="0.01" [ngModel]="config.scaleY" (ngModelChange)="updateConfig('scaleY', $event); autoExpandRange('scaleY', $event)" />
+        </div>
       </div>
     </div>
 
     <div class="control-group">
       <label>Позиция X</label>
-      <div class="slider-container">
-        <input type="range" [min]="controlsConfig.offsetX.min" [max]="controlsConfig.offsetX.max" [ngModel]="config.offsetX" (ngModelChange)="updateConfig('offsetX', $event)" />
-        <input type="number" class="value-input" [ngModel]="config.offsetX" (ngModelChange)="updateConfig('offsetX', $event)" />
-        <span class="unit-label">%</span>
+      <div class="slider-with-range">
+        <div class="range-inputs">
+          <input type="number" class="range-input" [ngModel]="controlsConfig.offsetX.min" (ngModelChange)="updateSliderMin('offsetX', $event)" step="1" title="Min" />
+          <span class="range-separator">-</span>
+          <input type="number" class="range-input" [ngModel]="controlsConfig.offsetX.max" (ngModelChange)="updateSliderMax('offsetX', $event)" step="1" title="Max" />
+        </div>
+        <div class="slider-container">
+          <input type="range" [min]="controlsConfig.offsetX.min" [max]="controlsConfig.offsetX.max" [ngModel]="config.offsetX" (ngModelChange)="updateConfig('offsetX', $event)" />
+          <input type="number" class="value-input" [ngModel]="config.offsetX" (ngModelChange)="updateConfig('offsetX', $event); autoExpandRange('offsetX', $event)" />
+          <span class="unit-label">%</span>
+        </div>
       </div>
     </div>
 
     <div class="control-group">
       <label>Позиция Y</label>
-      <div class="slider-container">
-        <input type="range" [min]="controlsConfig.offsetY.min" [max]="controlsConfig.offsetY.max" [ngModel]="config.offsetY" (ngModelChange)="updateConfig('offsetY', $event)" />
-        <input type="number" class="value-input" [ngModel]="config.offsetY" (ngModelChange)="updateConfig('offsetY', $event)" />
-        <span class="unit-label">%</span>
+      <div class="slider-with-range">
+        <div class="range-inputs">
+          <input type="number" class="range-input" [ngModel]="controlsConfig.offsetY.min" (ngModelChange)="updateSliderMin('offsetY', $event)" step="1" title="Min" />
+          <span class="range-separator">-</span>
+          <input type="number" class="range-input" [ngModel]="controlsConfig.offsetY.max" (ngModelChange)="updateSliderMax('offsetY', $event)" step="1" title="Max" />
+        </div>
+        <div class="slider-container">
+          <input type="range" [min]="controlsConfig.offsetY.min" [max]="controlsConfig.offsetY.max" [ngModel]="config.offsetY" (ngModelChange)="updateConfig('offsetY', $event)" />
+          <input type="number" class="value-input" [ngModel]="config.offsetY" (ngModelChange)="updateConfig('offsetY', $event); autoExpandRange('offsetY', $event)" />
+          <span class="unit-label">%</span>
+        </div>
       </div>
     </div>
 
